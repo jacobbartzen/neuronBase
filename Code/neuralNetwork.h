@@ -3,7 +3,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdbool.h>
 #include <math.h>
 #include <time.h>
 #include <string.h>
@@ -35,6 +34,9 @@ typedef struct {
     int PRINT_INTERVAL;           //How Often to Print Results (in Epochs)
     unsigned int MIN_STOPPING_EPOCH;        //Minimum Epochs before Early Stopping can Occur
     int inputSize;
+
+    float eTrainingAvg;
+    float eTestingAvg;
 
     //Feature Hyperparameters
     float dropoutChance;           //Chance to drop each neuron during training - 0 is 0%, 1 is 100% change of dropping

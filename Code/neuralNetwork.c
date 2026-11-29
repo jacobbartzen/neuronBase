@@ -60,6 +60,8 @@ dataSet* loadCSV(const char *filename, int labelCol, int inputSize, int training
     data->trainingSize = trainingSize;
     data->testingSize = dataSize - trainingSize;
 
+    printf("Data Init | Data Size: %i (Training: %i, Testing: %i) | Inputs: %i\n", data->dataSize, data->trainingSize, data->testingSize, data->inputSize);
+
     return data;
 }
 
@@ -80,6 +82,8 @@ dataSet* createDataSet(float *xFlat, float *y, int dataSize, int inputSize, int 
         data->x[i] = malloc(sizeof(float) * data->inputSize);
         memcpy(data->x[i], xFlat + i * data->inputSize, sizeof(float) * data->inputSize);
     }
+
+    printf("Data Init | Data Size: %i (Training: %i, Testing: %i) | Inputs: %i\n", data->dataSize, data->trainingSize, data->testingSize, data->inputSize);
 
     return data;
 }
@@ -167,6 +171,9 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     net->clip = 0.5f;                    //Value to clip gradients for sigmoid activation function to prevent exploding gradients
     net->inputSize = data->inputSize;
 
+    net->eTrainingAvg = 0.0f;
+    net->eTestingAvg = 0.0f;
+
     //Features
     net->earlyStopping = 0;          //Whether to Stop Training if Error stops decreasing
     net->dropout = 0;                //Whether to randomly drop neurons during training to prevent overfitting
@@ -183,13 +190,13 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     //Loop through data to find max of each input and output
     for (int i = 0; i < data->dataSize; i++) {
 
-        // Find max of inputs
+        //Find max of inputs
         for (int j = 0; j < data->inputSize; j++) {
             if (fabs(data->x[i][j]) > net->maxValues[j])
                 net->maxValues[j] = fabs(data->x[i][j]);
         }
 
-        // Find max of outputs
+        //Find max of outputs
         if (fabs(data->y[i]) > net->maxValues[data->inputSize])
             net->maxValues[data->inputSize] = fabs(data->y[i]);
     }
@@ -204,7 +211,6 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
         // Divide output by max
         data->y[i] /= net->maxValues[data->inputSize];
     }
-    printf("Data Normalized\n");
 
     // ------ Initialize Weights and Biases ------
     // Seed Random Number Generator
@@ -236,7 +242,7 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     }
 
     //Final Print
-    printf("Weights and Biases Allocated and Randomly Initialized\n");
+    printf("Network Init | Data Normalized\n");
 
     return net;
 }
@@ -244,7 +250,7 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
 void trainNetwork(Network *net, dataSet *data) {
 
     //All varibles needed later
-    float eTotal = 0, eTrainingAvg = 0, lastEAvg = 1000, currentGradient = 0, loops = 0, correctedA, correctedB = 0, weightLength = 0;
+    float eTotal = 0, lastEAvg = 1000, currentGradient = 0, loops = 0, correctedA, correctedB = 0, weightLength = 0;
 
     //Start Clock
     clock_t start = clock();
@@ -253,7 +259,7 @@ void trainNetwork(Network *net, dataSet *data) {
     for (int epoch = 1; epoch <= net->EPOCHS; epoch++) {
 
         //Reset Average Error for each Epoch
-        eTrainingAvg = 0;
+        net->eTrainingAvg = 0.0f;
 
         //Loop through each data point in training set
         for (int i = 0; i < data->trainingSize; i++) {
@@ -318,7 +324,7 @@ void trainNetwork(Network *net, dataSet *data) {
             eTotal = data->y[i] - net->Z[net->layers - 1][0];
 
             //Calculate Average Error for Prints
-            eTrainingAvg += fabs(eTotal / data->y[i]);
+            net->eTrainingAvg += fabs(eTotal / data->y[i]);
 
             // --- Backpropagation ---
             //Step 1: Calculate Blame for every neuron, starting with output layer
@@ -488,8 +494,8 @@ void trainNetwork(Network *net, dataSet *data) {
             }
         }
 
-        //Calculate Average Error for Epoch
-        eTrainingAvg = eTrainingAvg * 100 / data->trainingSize;
+        //Calculate Average Training Error for Epoch
+        net->eTrainingAvg = net->eTrainingAvg * 100 / data->trainingSize;
 
         //Mark continuous timing and calculate total runtime
         clock_t end = clock();
@@ -498,25 +504,25 @@ void trainNetwork(Network *net, dataSet *data) {
         //Print Results at set intervals
         if (epoch % net->PRINT_INTERVAL == 0) {
 
-            //Print Epoch, Average Error, Runtime, and Result
-            printf("Epoch: %i | Average Error: %.4f | Runtime: %.1f | Result: %.4f | Expected: %.4f | Total Error: %.4f \n", epoch, eTrainingAvg, runtime * 1000, net->Z[net->layers - 1][0], data->y[0], eTotal);
+            //Test Network for Print
+            testNetwork(net, data);
 
+            //Print Epoch, Average Error, Runtime, and Result
+            printf("Epoch: %i | Training Error: %.2f | Testing Error: %.2f | Runtime: %.1f\n", epoch, net->eTrainingAvg, net->eTestingAvg, runtime * 1000);
         }
 
         //Stop early if error improvement is less than 0.001 and using early stopping
-        if (net->earlyStopping && lastEAvg - eTrainingAvg < 0.001 && epoch > net->MIN_STOPPING_EPOCH) {
-            printf("Stopping Early - Error Improvement: %.4f\n", lastEAvg - eTrainingAvg);
+        if (net->earlyStopping && lastEAvg - net->eTrainingAvg < 0.001 && epoch > net->MIN_STOPPING_EPOCH) {
+            printf("Stopping Early - Error Improvement: %.4f\n", lastEAvg - net->eTrainingAvg);
             break;
         }
 
         //Update lastEAvg for Early Stopping Check
-        lastEAvg = eTrainingAvg;
+        lastEAvg = net->eTrainingAvg;
     }
 }
 
 void testNetwork(Network*net, dataSet *data) {
-
-    float eTestingAvg = 0;
 
     //Loop through testing data
     for (int i = data->trainingSize; i < data->dataSize; i++) {
@@ -563,13 +569,11 @@ void testNetwork(Network*net, dataSet *data) {
         }
 
         //Calculate Abs Average Error
-        eTestingAvg += fabs((data->y[i] - net->Z[net->layers - 1][0]) / data->y[i]);
+        net->eTestingAvg += fabs((data->y[i] - net->Z[net->layers - 1][0]) / data->y[i]);
     }
 
     //Calculate Average Error for Epoch
-    eTestingAvg = (eTestingAvg / data->testingSize) * 100;
-
-    printf("Testing Average Error: %.2f\n", eTestingAvg);
+    net->eTestingAvg = net->eTestingAvg * 100 / data->testingSize;
 }
 
 float predictOutput(Network *net, float *Inputs, dataSet *data) {
