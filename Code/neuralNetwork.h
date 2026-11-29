@@ -79,6 +79,7 @@ typedef struct {
 dataSet* loadCSV(const char *filename, int labelCol, int inputSize, int trainingSize);
 dataSet* createDataSet(float *xFlat, float *y, int dataSize, int inputSize, int trainingSize);
 void freeDataSet(dataSet *data);
+void shuffleDataset(dataSet *data);
 
 void testNetwork(Network *net, dataSet *data);
 void freeMemory(Network *net);

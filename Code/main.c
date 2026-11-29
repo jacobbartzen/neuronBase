@@ -16,18 +16,21 @@ int main() {
     //Create all variables for network on heap, normalize data, and initialize weights and biases
     Network *net = createNetwork(neuronLayers, data, layers);
 
+    //Shuffle Data
+    shuffleDataset(data);
+
     // -------- Variables ----- 
     //Declare any neededed. All variables have default values set in createNetwork function, but can be changed here. More features and variables can be found in createNetwork for more advanced control.
-    net->EPOCHS = 50;                  //Amount of Times to Go Through Entire Dataset
+    net->EPOCHS = 100;                  //Amount of Times to Go Through Entire Dataset
     net->LEARNING_RATE = 0.0004;            //How Fast Weights change based on Error
-    net->PRINT_INTERVAL = 5;           //How Often to Print Results (in Epochs)
+    net->PRINT_INTERVAL = 10;           //How Often to Print Results (in Epochs)
 
     //Optimizer
     net->optimizer = 'N';
     //A = Adam Optimizer | Optimal Learning Rate = 0.0003
     //R = RMSProp        | Optimal Learning Rate = 0.00005
-    //M = Momentum       | Optimal Learning Rate = 0.5
-    //N = None           | Optimal Learning Rate = 0.2
+    //M = Momentum       | Optimal Learning Rate = 0.0004
+    //N = None           | Optimal Learning Rate = 0.0004
 
     //Activation Function
     net->activationFunction = 'L';

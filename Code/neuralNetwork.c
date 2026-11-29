@@ -88,6 +88,22 @@ dataSet* createDataSet(float *xFlat, float *y, int dataSize, int inputSize, int 
     return data;
 }
 
+void shuffleDataset(dataSet *data) {
+    for (int i = data->dataSize - 1; i > 0; i--) {
+        int j = rand() % (i + 1);
+
+        // Swap input rows (just swaps the pointers, no copying)
+        float *tmpRow = data->x[i];
+        data->x[i] = data->x[j];
+        data->x[j] = tmpRow;
+
+        // Swap labels the same way so they stay paired with their inputs
+        float tmpY = data->y[i];
+        data->y[i] = data->y[j];
+        data->y[j] = tmpY;
+    }
+}
+
 Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     Network* net = malloc(sizeof(Network));
 
@@ -523,6 +539,9 @@ void trainNetwork(Network *net, dataSet *data) {
 }
 
 void testNetwork(Network*net, dataSet *data) {
+
+    //Reset Average Error for each Epoch
+    net->eTestingAvg = 0.0f;
 
     //Loop through testing data
     for (int i = data->trainingSize; i < data->dataSize; i++) {
