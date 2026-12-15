@@ -14,7 +14,6 @@ neuronBase is an adjustable neural network coded in C with no outside machine le
 | neuralNetwork.h | Structs and function prototypes |
 | main.c | Main File \- Provides example outline and code for functions and features |
 | networkWeights.bin | Binary file to store network weights for saveWeights() function. Will automatically be cleared and rewritten whenever function saveWeights() runs |
-| oneFileNetwork.c | All of the library code in one file. Good for experimenting with the basic function level code, debugging quickly, or learning how the library works.To Run: `gcc oneFileNetwork.c -o main.exe` `.\main.exe` |
 
 # Quickstart
 
