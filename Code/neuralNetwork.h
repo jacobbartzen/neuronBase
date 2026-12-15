@@ -72,6 +72,11 @@ typedef struct {
     //M = Max-Abs Scaling
     //N = None
 
+    //Loss Function
+    char lossFunction;
+    //S = MSE (Mean Squared Error)
+    //P = MAPE (Mean Absolute Percentage Error)
+
 } Network;
 
 //Struct for user data

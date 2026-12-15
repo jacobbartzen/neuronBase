@@ -197,10 +197,11 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     net->dropout = 0;                //Whether to randomly drop neurons during training to prevent overfitting
     net->maxNormRegulation = 0;       //Whether to cap weights to prevent exploding gradients and overfitting
 
-    //Optimizer, Activation function, and Normalization
+    //Optimizer, Activation function, Normalization, and Loss Function
     net->optimizer = 'N';
     net->activationFunction = 'L';
     net->normalization = 'M';
+    net->lossFunction = 'S';
     net->dataNormalized = 0;
 
     for (int i = 0; i < data->inputSize + 1; i++) net->maxValues[i] = 1.0f;
@@ -422,8 +423,23 @@ void trainNetwork(Network *net, dataSet *data) {
             // --- Backpropagation ---
             //Step 1: Calculate Blame for every neuron, starting with output layer
 
-            //For output layer, delta is total error
-            net->D[net->layers - 1][0] = eTotal;
+            //Output layer delta based on Loss Function
+            switch (net->lossFunction) {
+
+                //MAPE (Mean Absolute Percentage Error)
+                case 'P': {
+                    float denom = fabsf(data->y[i]);
+                    if (denom < 1e-4f) denom = 1e-4f;
+                    net->D[net->layers - 1][0] = ((eTotal > 0.0f) ? 1.0f : (eTotal < 0.0f ? -1.0f : 0.0f)) / denom;
+                    break;
+                }
+
+                //MSE (Mean Squared Error)
+                case 'S':
+                default:
+                    net->D[net->layers - 1][0] = eTotal;
+                    break;
+            }
 
             //For each layer
             for (int j = net->layers - 2; j >= 0; j--) {

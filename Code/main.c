@@ -2,7 +2,7 @@
 
 //Data Parameters
 #define INPUT_SIZE 8                //Number of Different Inputs / Parameters
-#define TRAINING_SIZE 20000            //How many data points to use for training
+#define TRAINING_SIZE 18000            //How many data points to use for training
 
 int main() {
 
@@ -10,7 +10,7 @@ int main() {
     dataSet *data = loadCSV("housing.csv", 8, INPUT_SIZE, TRAINING_SIZE);
 
     //Architecture
-    int neuronLayers[] = {20, 20, 1};    //Array of Neuron Counts for Each Layer
+    int neuronLayers[] = {32, 32, 1};    //Array of Neuron Counts for Each Layer
     int layers = 3;
 
     //Create all variables for network on heap and initialize weights and biases
@@ -22,7 +22,7 @@ int main() {
     // -------- Variables ----- 
     //Declare any neededed. All variables have default values set in createNetwork function, but can be changed here. More features and variables can be found in createNetwork for more advanced control.
     net->EPOCHS = 100;                  //Amount of Times to Go Through Entire Dataset
-    net->LEARNING_RATE = 0.0004;            //How Fast Weights change based on Error
+    net->LEARNING_RATE = 0.0006;            //How Fast Weights change based on Error
     net->PRINT_INTERVAL = 10;           //How Often to Print Results (in Epochs)
 
     //Optimizer
@@ -43,6 +43,11 @@ int main() {
     //Z = Z-Score Standardization
     //M = Max-Abs Scaling
     //N = None
+
+    //Loss Function
+    net->lossFunction = 'P';
+    //S = MSE (Mean Squared Error)
+    //P = MAPE (Mean Absolute Percentage Error)
 
     //Load Weights from networkWeights.bin - Uncomment to load weights
     //if (loadWeights(net, "networkWeights.bin")) printf("Weights loaded successfully.\n");
