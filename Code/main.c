@@ -13,7 +13,7 @@ int main() {
     int neuronLayers[] = {20, 20, 1};    //Array of Neuron Counts for Each Layer
     int layers = 3;
 
-    //Create all variables for network on heap, normalize data, and initialize weights and biases
+    //Create all variables for network on heap and initialize weights and biases
     Network *net = createNetwork(neuronLayers, data, layers);
 
     //Shuffle Data
@@ -38,8 +38,17 @@ int main() {
     //R = ReLU
     //S = Sigmoid
 
+    //Normalization
+    net->normalization = 'Z';
+    //Z = Z-Score Standardization
+    //M = Max-Abs Scaling
+    //N = None
+
     //Load Weights from networkWeights.bin - Uncomment to load weights
     //if (loadWeights(net, "networkWeights.bin")) printf("Weights loaded successfully.\n");
+
+    //Normalize data using method specified
+    normalizeData(net, data);
 
     //Train Network
     trainNetwork(net, data);

@@ -25,6 +25,9 @@ typedef struct {
     float **A;
     float **D;
     float *maxValues;
+    float *meanValues;
+    float *stdValues;
+    int dataNormalized;
     int layers;
     int *neuronLayers;
 
@@ -63,6 +66,12 @@ typedef struct {
     //R = ReLU
     //S = Sigmoid
 
+    //Normalization Method
+    char normalization;
+    //Z = Z-Score Standardization
+    //M = Max-Abs Scaling
+    //N = None
+
 } Network;
 
 //Struct for user data
@@ -85,6 +94,7 @@ void testNetwork(Network *net, dataSet *data);
 void freeMemory(Network *net);
 float predictOutput(Network *net, float *Inputs, dataSet *data);
 Network* createNetwork(int *neuronLayers, dataSet *data, int layers);
+void normalizeData(Network *net, dataSet *data);
 void trainNetwork(Network *net, dataSet *data);
 
 int saveWeights(Network *net, const char *filename);

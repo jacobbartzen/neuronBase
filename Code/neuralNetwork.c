@@ -113,8 +113,10 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     //Architecture
     net->neuronLayers = neuronLayers;
 
-    //Max Values for Normalization
+    //Normalization values
     net->maxValues = malloc(sizeof(float) * (data->inputSize + 1));
+    net->meanValues = malloc(sizeof(float) * data->inputSize);
+    net->stdValues = malloc(sizeof(float) * data->inputSize);
 
     // ---------- Loop to declare all arrays needed to heap ----------
     //Weights
@@ -195,37 +197,16 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     net->dropout = 0;                //Whether to randomly drop neurons during training to prevent overfitting
     net->maxNormRegulation = 0;       //Whether to cap weights to prevent exploding gradients and overfitting
 
-    //Optimizer and Activation function
+    //Optimizer, Activation function, and Normalization
     net->optimizer = 'N';
     net->activationFunction = 'L';
+    net->normalization = 'M';
+    net->dataNormalized = 0;
 
-    // ------ Normalize Data ------
-    //Set max values to 0
-    for (int i = 0; i < data->inputSize + 1; i++) net->maxValues[i] = 0;
-
-    //Loop through data to find max of each input and output
-    for (int i = 0; i < data->dataSize; i++) {
-
-        //Find max of inputs
-        for (int j = 0; j < data->inputSize; j++) {
-            if (fabs(data->x[i][j]) > net->maxValues[j])
-                net->maxValues[j] = fabs(data->x[i][j]);
-        }
-
-        //Find max of outputs
-        if (fabs(data->y[i]) > net->maxValues[data->inputSize])
-            net->maxValues[data->inputSize] = fabs(data->y[i]);
-    }
-    
-    // Loop through all data and divide by max
-    for (int i = 0; i < data->dataSize; i++) {
-
-        // Divide inputs by max
-        for (int j = 0; j < data->inputSize; j++)
-            data->x[i][j] /= net->maxValues[j];
-
-        // Divide output by max
-        data->y[i] /= net->maxValues[data->inputSize];
+    for (int i = 0; i < data->inputSize + 1; i++) net->maxValues[i] = 1.0f;
+    for (int i = 0; i < data->inputSize; i++) {
+        net->meanValues[i] = 0.0f;
+        net->stdValues[i] = 1.0f;
     }
 
     // ------ Initialize Weights and Biases ------
@@ -258,12 +239,108 @@ Network* createNetwork(int *neuronLayers, dataSet *data, int layers) {
     }
 
     //Final Print
-    printf("Network Init | Data Normalized\n");
+    printf("Network Init\n");
 
     return net;
 }
 
+void normalizeData(Network *net, dataSet *data) {
+    if (net->dataNormalized) return;
+
+    // Compute normalization statistics from training split only to avoid test leakage
+    int statSize = (data->trainingSize > 0 && data->trainingSize <= data->dataSize) ? data->trainingSize : data->dataSize;
+
+    switch (net->normalization) {
+
+        //Z-Score Standardization (inputs standardized; labels scaled by max-abs to keep MAPE well-defined)
+        case 'Z': {
+            double *sum = calloc(data->inputSize, sizeof(double));
+            double *varSum = calloc(data->inputSize, sizeof(double));
+            net->maxValues[data->inputSize] = 0.0f;
+
+            for (int i = 0; i < statSize; i++) {
+                for (int j = 0; j < data->inputSize; j++) {
+                    sum[j] += data->x[i][j];
+                }
+                if (fabs(data->y[i]) > net->maxValues[data->inputSize])
+                    net->maxValues[data->inputSize] = fabs(data->y[i]);
+            }
+
+            for (int j = 0; j < data->inputSize; j++) {
+                net->meanValues[j] = (float)(sum[j] / statSize);
+            }
+
+            for (int i = 0; i < statSize; i++) {
+                for (int j = 0; j < data->inputSize; j++) {
+                    double diff = data->x[i][j] - net->meanValues[j];
+                    varSum[j] += diff * diff;
+                }
+            }
+
+            for (int j = 0; j < data->inputSize; j++) {
+                net->stdValues[j] = (float)sqrt(varSum[j] / statSize);
+                if (net->stdValues[j] < 1e-8f) net->stdValues[j] = 1.0f;
+            }
+            if (net->maxValues[data->inputSize] < 1e-8f) net->maxValues[data->inputSize] = 1.0f;
+
+            for (int i = 0; i < data->dataSize; i++) {
+                for (int j = 0; j < data->inputSize; j++)
+                    data->x[i][j] = (data->x[i][j] - net->meanValues[j]) / net->stdValues[j];
+
+                data->y[i] /= net->maxValues[data->inputSize];
+            }
+
+            free(sum);
+            free(varSum);
+            printf("Data Normalized | Method: Z-Score Standardization\n");
+            break;
+        }
+
+        //Max-Abs Scaling
+        case 'M':
+            for (int i = 0; i < data->inputSize + 1; i++) net->maxValues[i] = 0.0f;
+
+            for (int i = 0; i < statSize; i++) {
+                for (int j = 0; j < data->inputSize; j++) {
+                    if (fabs(data->x[i][j]) > net->maxValues[j])
+                        net->maxValues[j] = fabs(data->x[i][j]);
+                }
+
+                if (fabs(data->y[i]) > net->maxValues[data->inputSize])
+                    net->maxValues[data->inputSize] = fabs(data->y[i]);
+            }
+
+            for (int i = 0; i < data->inputSize + 1; i++) {
+                if (net->maxValues[i] < 1e-8f) net->maxValues[i] = 1.0f;
+            }
+
+            for (int i = 0; i < data->dataSize; i++) {
+                for (int j = 0; j < data->inputSize; j++)
+                    data->x[i][j] /= net->maxValues[j];
+
+                data->y[i] /= net->maxValues[data->inputSize];
+            }
+
+            printf("Data Normalized | Method: Max-Abs Scaling\n");
+            break;
+
+        //None
+        case 'N':
+        default:
+            for (int i = 0; i < data->inputSize + 1; i++) net->maxValues[i] = 1.0f;
+            for (int i = 0; i < data->inputSize; i++) {
+                net->meanValues[i] = 0.0f;
+                net->stdValues[i] = 1.0f;
+            }
+            printf("Data Normalized | Method: None\n");
+            break;
+    }
+
+    net->dataNormalized = 1;
+}
+
 void trainNetwork(Network *net, dataSet *data) {
+    if (!net->dataNormalized) normalizeData(net, data);
 
     //All varibles needed later
     float eTotal = 0, lastEAvg = 1000, currentGradient = 0, loops = 0, correctedA, correctedB = 0, weightLength = 0;
@@ -539,6 +616,7 @@ void trainNetwork(Network *net, dataSet *data) {
 }
 
 void testNetwork(Network*net, dataSet *data) {
+    if (!net->dataNormalized) normalizeData(net, data);
 
     //Reset Average Error for each Epoch
     net->eTestingAvg = 0.0f;
@@ -671,6 +749,9 @@ void freeMemory(Network *net) {
     free(net->Z);
     free(net->A);
     free(net->D);
+    free(net->maxValues);
+    free(net->meanValues);
+    free(net->stdValues);
 
     printf("Memory Freed: Program Complete\n");
 }
